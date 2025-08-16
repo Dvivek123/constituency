@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>User Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.1/css/bootstrap.min.css"
+    crossorigin="anonymous" />
+  <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <style>
+    body {
+      background: linear-gradient(to right, #74ebd5, #acb6e5);
+      min-height: 100vh;
+      padding: 40px;
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+    .dashboard {
+      max-width: 750px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 15px;
+      padding: 30px 40px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      position: relative;
+    }
+
+    .form-title {
+      font-size: 24px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      color: #333;
+      text-align: center;
+    }
+
+    .alert-success {
+      display: none;
+    }
+
+    .logout-btn {
+      position: absolute;
+      top: 20px;
+      right: 30px;
+    }
+
+    .loader-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(255, 255, 255, 0.7);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+    }
+
+    .custom-spinner {
+      border: 8px solid #f3f3f3;
+      border-top: 8px solid #007bff;
+      /* Bootstrap primary color */
+      border-radius: 50%;
+      width: 60px;
+      height: 60px;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% {
+        transform: rotate(0deg);
+      }
+
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    .spinner-border {
+      width: 4rem;
+      height: 4rem;
+      border-width: 0.4em;
+    }
+
+    .d-none {
+      display: none !important;
+    }
+
+    .align-loader-center {
+      display: flex;
+      justify-content: center;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Success Popup -->
+  <div class="alert alert-success alert-dismissible fade show text-center" id="loginSuccess" role="alert">
+    🎉 Login successful! Welcome, <strong>Student</strong>.
+    <button type="button" class="close" data-dismiss="alert">&times;</button>
+  </div>
+
+  <!-- Loader -->
+  <div id="loader" class="loader-overlay d-none">
+    <div class="text-center">
+      <div class="align-loader-center">
+        <div class="custom-spinner"></div>
+      </div>
+      <div class="mt-3 font-weight-bold text-primary">Loading data, please wait...</div>
+    </div>
+  </div>
+
+
+
+  <div class="dashboard">
+    <a href="login.html" class="btn btn-danger logout-btn">Logout</a>
+    <div class="form-title">Welcome to Your Dashboard</div>
+
+    <form class="form-row">
+      <div class="form-group col-md-4">
+        <label for="inputState">State</label>
+        <select class="form-control" id="inputState" required>
+          <option value="" selected disabled>Select State</option>
+        </select>
+      </div>
+
+      <div class="form-group col-md-4">
+        <label for="inputDistrict">District</label>
+        <select class="form-control" id="inputDistrict" required>
+          <option value="" selected disabled>Select District</option>
+        </select>
+      </div>
+
+      <div class="form-group col-md-4">
+        <label for="inputConstituency">Constituency</label>
+        <select class="form-control" id="inputConstituency" required>
+          <option value="" selected disabled>Select Constituency</option>
+        </select>
+      </div>
+    </form>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://code.jquery.com/jquery-3.3.1.min.js" crossorigin="anonymous"></script>
+  <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.1.1/js/bootstrap.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+  <script>
+    $(document).ready(function () {
+      const $inputState = $("#inputState");
+      const $inputDistrict = $("#inputDistrict");
+      const $inputConstituency = $("#inputConstituency");
+
+      const stateDistrictConstituencyMap = {};
+
+      function showLoader() {
+        $("#loader").removeClass("d-none");
+      }
+
+      function hideLoader() {
+        setTimeout(() => {
+          $("#loader").addClass("d-none");
+        }, 300); // short delay for better UX
+      }
+
+      showLoader();
+
+      fetch("Formated_Data.xlsx")
+        .then(response => response.arrayBuffer())
+        .then(arrayBuffer => {
+          const workbook = XLSX.read(arrayBuffer, { type: "array" });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const data = XLSX.utils.sheet_to_json(sheet);
+
+          data.forEach(row => {
+            const state = row?.STATE?.trim();
+            const district = row?.DISTRICT?.trim();
+            const constituency = row?.CONSTITUENCY?.trim();
+
+            if (state && district && constituency) {
+              if (!stateDistrictConstituencyMap[state]) {
+                stateDistrictConstituencyMap[state] = {};
+              }
+              if (!stateDistrictConstituencyMap[state][district]) {
+                stateDistrictConstituencyMap[state][district] = new Set();
+              }
+              stateDistrictConstituencyMap[state][district].add(constituency);
+            }
+          });
+
+          const stateOptions = Object.keys(stateDistrictConstituencyMap)
+            .sort()
+            .map(state => `<option value="${state}">${state}</option>`)
+            .join("");
+
+          $inputState.append(stateOptions).trigger("change.select2");
+
+          hideLoader();
+        });
+
+      $inputState.change(function () {
+        showLoader();
+
+        const selectedState = $(this).val();
+        const districts = Object.keys(stateDistrictConstituencyMap[selectedState] || {}).sort();
+
+        let districtOptions = `<option value="" disabled selected>Select District</option>`;
+        districts.forEach(d => {
+          districtOptions += `<option value="${d}">${d}</option>`;
+        });
+
+        $inputDistrict.html(districtOptions).trigger("change.select2");
+        $inputConstituency.html(`<option value="" disabled selected>Select Constituency</option>`).trigger("change.select2");
+
+        hideLoader();
+      });
+
+      $inputDistrict.change(function () {
+        showLoader();
+        const selectedState = $inputState.val();
+        const selectedDistrict = $(this).val();
+        const constituencies = Array.from(
+          stateDistrictConstituencyMap[selectedState]?.[selectedDistrict] || []
+        ).sort();
+
+        let options = `<option value="" disabled selected>Select Constituency</option>`;
+        constituencies.forEach(c => {
+          options += `<option value="${c}">${c}</option>`;
+        });
+
+        $inputConstituency.html(options).trigger("change.select2");
+        hideLoader();
+      });
+
+      // Initialize Select2 and show login success
+      $("#loginSuccess").fadeIn();
+      setTimeout(() => { $("#loginSuccess").fadeOut(); }, 4000);
+
+      $("#inputState, #inputDistrict, #inputConstituency").select2({
+        placeholder: "Select an option",
+        allowClear: true,
+        width: '100%',
+        matcher: function (params, data) {
+          if ($.trim(params.term) === '') return data;
+          if (typeof data.text === 'undefined') return null;
+          if (data.text.toLowerCase().startsWith(params.term.toLowerCase())) return data;
+          return null;
+        }
+      });
+    });
+  </script>
+
+</body>
+
+</html>
